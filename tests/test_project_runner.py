@@ -93,8 +93,17 @@ def test_acos_branches_and_self_comparison():
     z = dp._acos_deg(1 + 2.0 ** -52)
     assert z.real == 0 and formats.dlm_field(z) == "0+1.2074e-06i"
     assert formats.dlm_field(dp._acos_deg(1 + 2 * 2.0 ** -52)) == "0+1.7075e-06i"
-    with pytest.raises(NotImplementedError):
-        dp._acos_deg(-1 - 2.0 ** -52)
+    # below -1, as Dynamo 1.1.514's MATLAB runtime gives it (headless probe: acos(d)*180/pi and dwrite's text)
+    z = dp._acos_deg(-1 - 2.0 ** -52)
+    assert z == complex(180.0, -1.2074182697257333e-06) and formats.dlm_field(z) == "180-1.2074e-06i"
+    z = dp._acos_deg(-1 - 2.0 ** -40)
+    assert z == complex(180.0, -7.7274769262441066e-05) and formats.dlm_field(z) == "180-7.7275e-05i"
+    assert dp._acos_deg(-2.0) == complex(180.0, -75.456129290216893) and dp._acos_deg(-1.0) == 180
+    # a cone flip exactly opposite its seed: the dot product of the two axes rounds to -1 or just below it
+    cur, prev = np.zeros((1, 35)), np.zeros((1, 35))
+    cur[0, 7], prev[0, 7] = 190.0, 10.0
+    c28 = dp.compare_columns(cur, prev, dp.FdlibmTrig)[1]
+    assert abs(c28[0].real - 180) < 1e-5 and c28[0].imag <= 0          # either side of -1, never an error
     rng = np.random.default_rng(1)
     t = np.zeros((50, 42))
     t[:, 3:6] = rng.normal(size=(50, 3))

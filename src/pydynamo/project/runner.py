@@ -216,14 +216,17 @@ class FdlibmTrig:
 
 
 def _acos_deg(d):
-    """MATLAB acos(d)*180/pi of a real scalar (fdlibm acos); complex for d > 1 (06b 3.3)."""
+    """MATLAB acos(d)*180/pi of a real scalar (fdlibm acos); complex outside [-1, 1] (06b 3.3), as measured on
+    Dynamo 1.1.514's MATLAB runtime: d > 1 gives 0 + acosh(d) i, d < -1 gives 180 - acosh(-d) i (in degrees; e.g.
+    acos(-1 - 2^-52)*180/pi = 180 - 1.2074182697257333e-06i). A cone flip that lands exactly opposite its seed
+    reaches the second case through rounding; dlmwrite prints it as '180-7.7275e-05i'."""
     if -1 <= d <= 1:
         return complex(_F.acos(d) * 180 / math.pi, 0)
     if d > 1:
         return complex(0, math.acosh(d) * 180 / math.pi)
-    if math.isnan(d):
-        return complex(float("nan"), 0)
-    raise NotImplementedError("acos of a dot product below -1: MATLAB's complex branch is uncertain (06b 3.3)")
+    if d < -1:
+        return complex(_F.acos(-1.0) * 180 / math.pi, -math.acosh(-d) * 180 / math.pi)
+    return complex(float("nan"), 0)
 
 
 def compare_columns(cur, prev, trig, symorder=1.0, sym_kind=None):
