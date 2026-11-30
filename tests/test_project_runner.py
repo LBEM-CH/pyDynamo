@@ -93,12 +93,15 @@ def test_acos_branches_and_self_comparison():
     z = dp._acos_deg(1 + 2.0 ** -52)
     assert z.real == 0 and formats.dlm_field(z) == "0+1.2074e-06i"
     assert formats.dlm_field(dp._acos_deg(1 + 2 * 2.0 ** -52)) == "0+1.7075e-06i"
-    # below -1, as Dynamo 1.1.514's MATLAB runtime gives it (headless probe: acos(d)*180/pi and dwrite's text)
-    z = dp._acos_deg(-1 - 2.0 ** -52)
-    assert z == complex(180.0, -1.2074182697257333e-06) and formats.dlm_field(z) == "180-1.2074e-06i"
-    z = dp._acos_deg(-1 - 2.0 ** -40)
-    assert z == complex(180.0, -7.7274769262441066e-05) and formats.dlm_field(z) == "180-7.7275e-05i"
-    assert dp._acos_deg(-2.0) == complex(180.0, -75.456129290216893) and dp._acos_deg(-1.0) == 180
+    # below -1, as Dynamo 1.1.514's MATLAB runtime gives it (headless probe: acos(d)*180/pi and dwrite's text). The
+    # imaginary part comes from the C library's acosh, whose last bit differs between glibc versions; the table
+    # keeps 5 significant digits, so the text is what must match.
+    for d, imag, text in ((-1 - 2.0 ** -52, -1.2074182697257333e-06, "180-1.2074e-06i"),
+                          (-1 - 2.0 ** -40, -7.7274769262441066e-05, "180-7.7275e-05i"),
+                          (-2.0, -75.456129290216893, "180-75.456i")):
+        z = dp._acos_deg(d)
+        assert z.real == 180.0 and z.imag == pytest.approx(imag, rel=1e-13) and formats.dlm_field(z) == text
+    assert dp._acos_deg(-1.0) == 180
     # a cone flip exactly opposite its seed: the dot product of the two axes rounds to -1 or just below it
     cur, prev = np.zeros((1, 35)), np.zeros((1, 35))
     cur[0, 7], prev[0, 7] = 190.0, 10.0
