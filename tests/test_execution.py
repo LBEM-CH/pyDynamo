@@ -45,8 +45,12 @@ def test_preflight_runs_before_project_work(tmp_path, monkeypatch):
     assert r.returncode != 0 and "engine binary not found" in r.stderr
 
 
-@pytest.mark.skipif(not os.path.isfile("/programs/x86_64-linux/dynamo/1.1.514/cuda/bin/dynamo_compute_iteration_spp"),
-                    reason="needs Dynamo 1.1.514's engine binary")
+def _engine_binary():
+    from pydynamo.engine import kernels
+    return kernels.ENGINE_BINARY
+
+
+@pytest.mark.skipif(not os.path.isfile(_engine_binary()), reason="needs Dynamo 1.1.514's engine binary")
 def test_ptx_cache_bad_md5_is_re_extracted_and_unwritable_cache_falls_back(tmp_path, monkeypatch):
     from pydynamo.engine import kernels as E
     monkeypatch.delenv("PYDYNAMO_DYNAMO_PTX", raising=False)
@@ -264,6 +268,7 @@ def test_dynamo_execute_project_console_script_and_function(capsys, tmp_path, mo
     assert '[tool.setuptools.packages.find]\nwhere = ["src"]' in text and "dmapview" in text
     assert "PySide6-Essentials==6.11.3" in text and "PySide6-Addons==6.11.3" in text
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("pydynamo.engine.preflight", lambda: None)             # no Dynamo installation needed (CI)
     assert cli.execute_main(["no_such_project"]) == 1                          # called directly, as the script does
     assert "Sorry, the project has not" in capsys.readouterr().out
     with pytest.raises(SystemExit):
