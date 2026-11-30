@@ -33,7 +33,16 @@ jobs:
         # no FFTW, explicitly (tests that need it are skipped), whatever libraries the runner image has
         env:
           PYDYNAMO_FFTW_LIB: /nonexistent/libfftw3.so.3
-        run: python -m pytest -m "not gpu"
+        shell: bash
+        # on failure, the failed tests and pytest's last lines are also posted as annotations (readable without the log)
+        run: |
+          python -m pytest -m "not gpu" -rf 2>&1 | tee pytest.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            { grep -E "^(FAILED|ERROR) " pytest.log | head -6; grep -E "^E  " pytest.log | head -2; tail -n 2 pytest.log; } |
+              while IFS= read -r line; do echo "::error::${line}"; done
+          fi
+          exit "$rc"
       - name: No large or data files tracked
         shell: bash
         run: |
